@@ -6,15 +6,20 @@
     style="width: 100%"
   >
     <el-table-column prop="name" label="课程名称" />
-    <el-table-column label="课程类型">
+    <el-table-column label="课程类型" width="80">
       <template #default="scope">
         {{ scope.row.type === false ? "必修" : "选修" }}
       </template>
     </el-table-column>
-    <el-table-column prop="startTime" label="开课时间" sortable
-      ><template #default="scope">{{
-        scope.row.startTime
-      }}</template></el-table-column
+    <el-table-column label="授课方式" width="100">
+      <template #default="scope">
+        {{ scope.row.type === false ? (scope.row.online === 1 ? "线上" : "线下") : "-" }}
+      </template>
+    </el-table-column>
+    <el-table-column label="开课时间" sortable width="220"
+      ><template #default="scope">
+        {{ scope.row.startTime }} ~<br> {{ scope.row.endTime }}
+      </template></el-table-column
     >
     <el-table-column prop="location" label="开课地点" />
     <el-table-column prop="teacher" label="主讲人/视频名称" />

@@ -8,9 +8,14 @@
       style="display: flex; align-items: center; justify-content: space-between"
     >
       <p class="text-title">状态管理</p>
-      <el-button class="add-course-btn redBtn" @click="handlePreview"
-        >补报名管理</el-button
-      >
+      <div>
+        <el-button class="add-course-btn redBtn" @click="handlePreview"
+          >补报名管理</el-button
+        >
+        <el-button class="add-course-btn redBtn" @click="openOnlineApplicationList"
+          >线上课程申请表管理</el-button
+        >
+      </div>
     </div>
 
     <div class="switch-bar">
@@ -116,6 +121,12 @@
           <el-radio-group v-model="courseForm.type">
             <el-radio :label="0">必修</el-radio>
             <el-radio :label="1">选修</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="课程形式" v-if="courseForm.type === 0">
+          <el-radio-group v-model="courseForm.online">
+            <el-radio :label="0">线下</el-radio>
+            <el-radio :label="1">线上</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-row :gutter="20">
@@ -246,6 +257,67 @@
     <el-button auto-insert-space class="redBtn" @click="isexoprtingllcs = true">成绩录入（理论测试）</el-button>
     <post-excel v-if="isexoprtingllcs" @destroy="isexoprtingllcs = false" :uploadApi="'theoreticalTestGradeByExcel'" :templatePath="'./static/理论测试导入模板.xlsx'" :term="courseForm.term"></post-excel>
   </div>
+
+  <!-- 线上课程申请表列表对话框 -->
+  <el-dialog v-model="onlineApplicationDialogVisible" title="线上课程申请表列表" width="900px">
+    <el-table
+      :data="onlineApplicationList"
+      style="width: 100%"
+      border
+      stripe
+      header-cell-class-name="table-header"
+      size="medium"
+    >
+      <el-table-column prop="studentName" label="学生姓名" width="100" align="center" />
+      <el-table-column prop="sno" label="学号" width="140" align="center" />
+      <el-table-column prop="academyName" label="学院名称" width="160" align="center" />
+      <el-table-column label="审核状态" width="100" align="center">
+        <template #default="scope">
+          <el-tag v-if="scope.row.auditStatus === 0" type="info" effect="plain" size="small">未审</el-tag>
+          <el-tag v-else-if="scope.row.auditStatus === 1" type="success" effect="plain" size="small">通过</el-tag>
+          <el-tag v-else-if="scope.row.auditStatus === 2" type="danger" effect="plain" size="small">驳回</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="rejectReason" label="驳回理由" align="left" show-overflow-tooltip />
+      <el-table-column label="操作" width="140" align="center">
+        <template #default="scope">
+          <el-button size="small" @click="previewOnlineApplication(scope.row.studentId, scope.row.term)" style="margin-right: 8px;">
+            预览
+          </el-button>
+          <el-button size="small" type="primary" @click="auditApplication(scope.row)" v-if="scope.row.auditStatus === 0">
+            审核
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+  </el-dialog>
+
+  <!-- 审核申请表对话框 -->
+  <el-dialog v-model="auditDialogVisible" title="审核申请表" width="500px">
+    <el-form :model="auditForm">
+      <el-form-item label="学生姓名">
+        <el-input v-model="auditForm.studentName" disabled />
+      </el-form-item>
+      <el-form-item label="审核状态">
+        <el-radio-group v-model="auditForm.auditStatus">
+          <el-radio :label="1">通过</el-radio>
+          <el-radio :label="2">驳回</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item label="驳回理由" v-if="auditForm.auditStatus === 2">
+        <el-input
+          v-model="auditForm.rejectReason"
+          type="textarea"
+          placeholder="请输入驳回理由"
+          rows="4"
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="auditDialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="submitAudit">确定</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script>
@@ -267,6 +339,9 @@ import {
   alterOneClass,
   getClassSign,
   getPass,
+  getOnlineApplicationList,
+  auditOnlineApplication,
+  previewOnlineApplication,
 } from "@/api/probationary.ts";
 import { ElMessage } from "element-plus";
 import { uploadFile } from "@/api/file";
@@ -290,6 +365,7 @@ export default {
         term: "",
         status: 0,
         type: 0,
+        online: 0,
         startTime: "",
         endTime: "",
         location: "",
@@ -305,6 +381,17 @@ export default {
       signupCount : 0,
       passCount :0,
       isexoprtingllcs: false, 
+      // 线上课程申请表相关
+      onlineApplicationDialogVisible: false,
+      onlineApplicationList: [],
+      auditDialogVisible: false,
+      auditForm: {
+        studentId: '',
+        studentName: '',
+        term: '',
+        auditStatus: 1,
+        rejectReason: ''
+      },
     };
   },
   methods: {
@@ -525,6 +612,7 @@ export default {
         term: this.courseForm.term,
         status: 1,
         type: 0,
+        online: 0,
         startTime: "",
         endTime: "",
         location: "",
@@ -550,7 +638,7 @@ export default {
       this.$refs.add_file.value = null;
     },
     handleEditCourse(courseInfo) {
-      this.courseForm = { ...courseInfo, type: Number(courseInfo.type) };
+      this.courseForm = { ...courseInfo, type: Number(courseInfo.type), online: Number(courseInfo.online || 0) };
       console.log(this.courseForm);
       this.isEditing = true;
       this.showDialog = true;
@@ -563,6 +651,87 @@ export default {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+    },
+    // 线上课程申请表相关方法
+    openOnlineApplicationList() {
+      this.onlineApplicationDialogVisible = true;
+      this.getOnlineApplicationListData();
+    },
+    getOnlineApplicationListData() {
+      getOnlineApplicationList(this.$route.params.id)
+        .then(({ code: code, data: res }) => {
+          if (code === 0) {
+            this.onlineApplicationList = res;
+          } else {
+            ElMessage.error("获取申请表列表失败");
+          }
+        })
+        .catch((error) => {
+          ElMessage.error("获取申请表列表失败");
+        });
+    },
+    previewOnlineApplication(studentId, term) {
+      // 显示加载提示
+      const loading = ElMessage({
+        message: '正在加载预览文件，请稍候...',
+        type: 'info',
+        duration: 0,
+        showClose: true
+      });
+      
+      // 使用API函数获取预览内容
+      previewOnlineApplication(studentId, term)
+        .then((response) => {
+          // 关闭加载提示
+          loading.close();
+          // 创建Blob URL
+          const blob = new Blob([response], { type: 'application/pdf' });
+          const url = window.URL.createObjectURL(blob);
+          window.open(url, '_blank');
+        })
+        .catch((error) => {
+          // 关闭加载提示
+          loading.close();
+          ElMessage.error('预览失败，请稍后重试');
+          console.error('预览失败:', error);
+        });
+    },
+    auditApplication(row) {
+      this.auditForm = {
+        studentId: row.studentId,
+        studentName: row.studentName,
+        term: row.term,
+        auditStatus: 1,
+        rejectReason: ''
+      };
+      this.auditDialogVisible = true;
+    },
+    submitAudit() {
+      if (this.auditForm.auditStatus === 2 && !this.auditForm.rejectReason) {
+        ElMessage.error("请输入驳回理由");
+        return;
+      }
+      // 只传递后端需要的参数
+      const auditParams = {
+        studentId: this.auditForm.studentId,
+        term: this.auditForm.term,
+        auditStatus: this.auditForm.auditStatus,
+        rejectReason: this.auditForm.rejectReason
+      };
+      auditOnlineApplication(auditParams)
+        .then(({ code: code, msg: msg }) => {
+          if (code === 0) {
+            ElMessage.success("审核成功");
+            this.auditDialogVisible = false;
+            this.getOnlineApplicationListData();
+          } else {
+            ElMessage.error(msg);
+          }
+        })
+        .catch((error) => {
+          ElMessage.error("审核失败");
+          console.error("审核失败原因:", error);
+        });
     },
   },
   watch: {

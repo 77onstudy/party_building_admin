@@ -127,6 +127,7 @@ export function addOneClass<T>(params: any) {
       text: params.text,
       path: params.path,
       limitMember: limitAsNumber,
+      online: params.online || 0,
     }),
   });
 }
@@ -154,6 +155,7 @@ export function alterOneClass<T>(params: any) {
       text: params.text,
       path: params.path,
       limitMember: limitAsNumber,
+      online: params.online || 0,
     }),
   });
 }
@@ -353,4 +355,39 @@ export function addBaseParty<T>(data: any) {
       url: `/api/coretrain/manager/train/new`,
       data: data, 
     }) 
+}
+
+// 获取线上课程申请表列表
+export function getOnlineApplicationList<T>(term: any) {
+  return http.get<T>({
+    url: `/api/probationary/student/online-application/list`,
+    params: {
+      term: term
+    }
+  });
+}
+
+// 在线预览申请表
+export function previewOnlineApplication<T>(studentId: any, term: any) {
+  return http.get<T>({
+    url: `/api/probationary/student/online-application/preview`,
+    params: {
+      studentId: studentId,
+      term: term
+    },
+    responseType: "blob"
+  });
+}
+
+// 审核申请表
+export function auditOnlineApplication<T>(params: any) {
+  return http.get<T>({
+    url: `/api/probationary/student/online-application/audit`,
+    params: {
+      studentId: params.studentId,
+      term: params.term,
+      auditStatus: params.auditStatus,
+      rejectReason: params.rejectReason
+    }
+  });
 }
