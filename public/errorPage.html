@@ -1,0 +1,46 @@
+<!-- public/errorPage.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>错误信息展示</title>
+  <link rel="stylesheet" href="https://unpkg.com/element-plus/lib/theme-chalk/index.css">
+</head>
+<body>
+  <div id="app">
+    <h2>导入错误信息</h2>
+    <div id="error-table">
+      <!-- 错误信息会通过 JavaScript 插入到这个位置 -->
+    </div>
+  </div>
+
+  <script>
+    // 从 localStorage 或 sessionStorage 中获取错误数据并展示
+    const errorData = JSON.parse(sessionStorage.getItem('errorData'));
+    if (errorData && Array.isArray(errorData)) {
+      const table = document.createElement('table');
+      table.style.width = '100%';
+      table.style.borderCollapse = 'collapse';
+
+      // 生成表头
+      const header = table.insertRow();
+      const headerCell1 = header.insertCell();
+      headerCell1.innerHTML = "<b>错误信息</b>";
+      headerCell1.style.border = '1px solid black';
+
+      // 生成每一行的错误数据
+      errorData.forEach((error, index) => {
+        const row = table.insertRow();
+        const cell = row.insertCell();
+        cell.innerText = error.message;
+        cell.style.border = '1px solid black';
+      });
+
+      document.getElementById('error-table').appendChild(table);
+    } else {
+      document.getElementById('error-table').innerText = "没有错误信息";
+    }
+  </script>
+</body>
+</html>
